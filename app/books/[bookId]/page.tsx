@@ -21,6 +21,19 @@ import {
 import { Book, UserBook, ReadingTarget } from "@/lib/books/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDescription } from "@/lib/books/utils";
+import ReadingTimer from "@/components/books/reading-timer";
+import SessionHistory from "@/components/books/session-history";
+import ReadingStats from "@/components/books/reading-stats";
+import WeeklyChart from "@/components/books/weekly-chart";
+import { 
+  startSession, 
+  endSession, 
+  getActiveSession, 
+  getSessionsForBook,
+  deleteSession,
+  getWeeklyReadingData,
+  ReadingSession
+} from "@/lib/books/sessions";
 
 export default function BookDetailPage() {
   const params = useParams();
@@ -33,6 +46,11 @@ export default function BookDetailPage() {
   const [book, setBook] = useState<Book | null>(null);
   const [userBook, setUserBook] = useState<UserBook | null>(null);
   const [loading, setLoading] = useState(true);
+  
+  // Reading sessions
+  const [sessions, setSessions] = useState<ReadingSession[]>([]);
+  const [activeSession, setActiveSession] = useState<ReadingSession | null>(null);
+  const [weeklyData, setWeeklyData] = useState<{ day: string; minutes: number }[]>([]);
   
   // Target setting
   const [showTargetForm, setShowTargetForm] = useState(false);
@@ -50,6 +68,25 @@ export default function BookDetailPage() {
   useEffect(() => {
     loadBook();
   }, [bookId, userBookId]);
+
+  useEffect(() => {
+    if (userBook) {
+      loadSessions();
+    }
+  }, [userBook]);
+
+  const loadSessions = () => {
+    if (!userBook) return;
+    
+    const bookSessions = getSessionsForBook(userBook.id);
+    setSessions(bookSessions);
+    
+    const active = getActiveSession(userBook.id);
+    setActiveSession(active);
+    
+    const weekly = getWeeklyReadingData();
+    setWeeklyData(weekly);
+  };
 
   const loadBook = async () => {
     setLoading(true);
@@ -106,6 +143,29 @@ export default function BookDetailPage() {
     if (updated) {
       setUserBook(updated);
     }
+  };
+
+  const handleStartSession = () => {
+    if (!userBook) return;
+    
+    const session = startSession(userBook.id, currentPage);
+    setActiveSession(session);
+    loadSessions();
+  };
+
+  const handleStopSession = () => {
+    if (!activeSession || !userBook) return;
+    
+    const session = endSession(activeSession.id, currentPage);
+    if (session) {
+      setActiveSession(null);
+      loadSessions();
+    }
+  };
+
+  const handleDeleteSession = (sessionId: string) => {
+    deleteSession(sessionId);
+    loadSessions();
   };
 
   const handleAddNote = () => {
@@ -323,6 +383,20 @@ export default function BookDetailPage() {
           {/* Progress Tracking */}
           {userBook && (
             <>
+              {/* Reading Timer */}
+              <ReadingTimer
+                isActive={!!activeSession}
+                startTime={activeSession?.startTime}
+                onStart={handleStartSession}
+                onStop={handleStopSession}
+              />
+
+              {/* Reading Stats */}
+              <ReadingStats sessions={sessions} />
+
+              {/* Weekly Chart */}
+              <WeeklyChart data={weeklyData} />
+
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
@@ -433,6 +507,12 @@ export default function BookDetailPage() {
                   )}
                 </CardContent>
               </Card>
+
+              {/* Session History */}
+              <SessionHistory 
+                sessions={sessions} 
+                onDeleteSession={handleDeleteSession}
+              />
             </>
           )}
         </div>
