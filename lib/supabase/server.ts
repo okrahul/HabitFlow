@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 
-export function createClient() {
-  const cookieStore = cookies();
+export async function createClient() {
+  const cookieStore = await cookies();
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -13,10 +13,18 @@ export function createClient() {
           return cookieStore.get(name)?.value;
         },
         set(name: string, value: string, options: any) {
-          // Not used for server actions
+          try {
+            cookieStore.set({ name, value, ...options });
+          } catch (error) {
+            // Handle cookie setting errors in server components
+          }
         },
         remove(name: string, options: any) {
-          // Not used for server actions
+          try {
+            cookieStore.set({ name, value: "", ...options });
+          } catch (error) {
+            // Handle cookie removal errors in server components
+          }
         },
       },
     }
